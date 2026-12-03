@@ -34,6 +34,23 @@
   }
   button, input, textarea, select{ font-family:inherit; }
 
+  /* ---------- fit scaler ----------
+     Wraps the three stages and the bottom nav. Mobile mode: a plain
+     full-viewport box and the page lays out responsively inside it.
+     Desktop mode: a fixed 1600x900 design stage, centred in the window
+     and scaled by --fit (min(vw/1600, vh/900)), so every desktop screen
+     shows exactly the same proportions; when the window's aspect ratio
+     differs, the stage stays centred with white space around it and
+     nothing is ever cropped. Because the stage is transformed, the
+     position:fixed elements inside it (bottom nav, intro particle
+     canvases) anchor to the stage box and scale along with the page. */
+  #scaler{ position:fixed; inset:0; }
+  html.mode-desktop #scaler{
+    left:50%; top:50%; right:auto; bottom:auto;
+    width:1600px; height:900px;
+    transform:translate(-50%,-50%) scale(var(--fit, 1));
+  }
+
   /* ---------- stage ---------- */
   .stage{
     height:calc(100vh - 72px);
@@ -1002,8 +1019,53 @@
   body.cursor-native .cursor-ring{ opacity:0; }
   .bottom-nav-item, .hl-phrase{ will-change:transform; }
 
-  /* ---------- responsive ---------- */
-  @media (max-width: 860px){
+  /* ---------- desktop design pin (1600x900) ----------
+     Inside the scaled stage the layout must be exactly the one the
+     page has at a 1600x900 viewport, whatever the real window size.
+     Every size that the base CSS derives from vw / vh (stage heights,
+     the cutout figure, the particle canvases, the clamp() font sizes)
+     is pinned here to its 1600x900 value, and the short/narrow-window
+     refinement blocks above (max-height: 880px, max-width: 1400px) are
+     counteracted with the base values, so no viewport media query can
+     change the design proportions on desktop. */
+  html.mode-desktop .stage{ height:828px; }
+  html.mode-desktop .intro-stage{ height:900px; overflow:visible; }
+  html.mode-desktop .intro-container{ height:100%; padding-top:24px; padding-bottom:0; }
+  html.mode-desktop .intro-bottom{ padding-bottom:82px; }
+  /* margin-top tracks the container's reduced top padding so the
+     figure's top edge stays exactly where it was (stage y = 0) */
+  html.mode-desktop .cutout-wrap{ height:calc((900px - 190px) * 1.36); margin-top:-24px; }
+  html.mode-desktop #introCanvas,
+  html.mode-desktop #introBgCanvas{ width:1600px; height:900px; }
+  html.mode-desktop .title{ font-size:60px; }
+  html.mode-desktop .history-year{ font-size:128px; }
+  html.mode-desktop .intro-headline{ margin-top:18px; font-size:75.2px; }
+  /* the intro left column is compressed in the design space so its
+     full height — role, headline, capability rows, the three skill
+     groups, the six proof numbers and the contact line — fits inside
+     the 900px stage and the numbers / contact row always land fully
+     above the 72px bottom nav; the headline size and the photo are
+     untouched */
+  html.mode-desktop .intro-info{ padding-top:4px; }
+  html.mode-desktop .intro-role{ margin-top:4px; font-size:23px; line-height:1.35; }
+  html.mode-desktop .intro-caps{ margin-top:14px; }
+  html.mode-desktop .intro-cap{ padding:4px 2px; }
+  html.mode-desktop .intro-cap-title{ font-size:19px; line-height:1.35; }
+  html.mode-desktop .intro-skills{ margin-top:12px; gap:12px; }
+  html.mode-desktop .skill-group{ gap:6px; }
+  html.mode-desktop .skill-cat{ font-size:12.5px; line-height:1.35; }
+  html.mode-desktop .skill-ic{ height:34px; }
+  html.mode-desktop .skill-ic img{ max-height:34px; }
+  html.mode-desktop .skill-name{ font-size:11.5px; }
+  html.mode-desktop .intro-numbers{ padding-top:12px; gap:18px 26px; }
+  html.mode-desktop .intro-num-value{ font-size:24px; }
+  html.mode-desktop .intro-num-label{ margin-top:4px; font-size:11.5px; }
+  html.mode-desktop .intro-contact{ margin-top:12px; font-size:14px; line-height:1.5; }
+
+  /* ---------- responsive ----------
+     Same condition the fit script uses for mode-mobile: narrow screens,
+     plus short landscape touch screens (phones held sideways). */
+  @media (max-width: 860px), (max-height: 480px) and (max-width: 1024px){
     .stage{ height:calc(100vh - 64px); height:calc(100dvh - 64px); }
     .bottom-nav{ height:64px; }
     .bottom-nav-item{ padding:10px 18px; font-size:14px; letter-spacing:.1em; }
@@ -1078,11 +1140,36 @@
     .tl-man svg, .tl-man.walking .arm-a, .tl-man.walking .arm-b, .tl-man.walking .prop{ animation:none; }
   }
 </style>
+<script>
+/* ---------- fit mode: desktop proportional scaling / mobile responsive ----------
+   Desktop: the whole page lives on a fixed 1600x900 design stage that is
+   scaled to the window (see #scaler below), so the layout looks identical
+   at any desktop resolution. Mobile (narrow, or short landscape touch
+   screens): no scaling — the responsive CSS takes over. This runs before
+   the body renders so the right mode is in place at first paint; the main
+   script re-applies it on resize via window.__fitApply. */
+(function(){
+  var MQ = "(max-width: 860px), (max-height: 480px) and (max-width: 1024px)";
+  function apply(){
+    var mobile = !!(window.matchMedia && window.matchMedia(MQ).matches);
+    var de = document.documentElement;
+    de.classList.toggle("mode-mobile", mobile);
+    de.classList.toggle("mode-desktop", !mobile);
+    var s = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+    if (!(s > 0)) s = 1;
+    de.style.setProperty("--fit", String(s));
+    window.__fit = { mobile: mobile, scale: mobile ? 1 : s };
+  }
+  apply();
+  window.__fitApply = apply;
+})();
+</script>
 </head>
 <body>
 
 <button id="adminTrigger" type="button" aria-hidden="true" tabindex="-1"></button>
 
+<div id="scaler">
 <main class="stage" id="stage" hidden>
   <div class="container" id="container">
     <div class="media-col">
@@ -1212,6 +1299,7 @@
   <span class="bottom-nav-sep" aria-hidden="true"></span>
   <button class="bottom-nav-item" type="button" data-nav="cases">案例介绍</button>
 </nav>
+</div>
 
 <div class="pet-wrap" id="petWrap">
   <div class="pet-bubble" id="petBubble" role="status"></div>
@@ -1258,6 +1346,33 @@
   var STORE_KEY = "fanYeQianDuan.items.v1";
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduced) LOCK_MS = 60;
+
+  /* ---------- fit helpers ----------
+     Desktop mode renders the page on a 1600x900 design stage scaled by
+     --fit (see the head script and #scaler CSS); mobile mode is plain
+     responsive layout. Canvas drawing and the intro particle targets
+     are computed in "page space": the real viewport in mobile mode,
+     the 1600x900 design space on desktop — designRect() converts an
+     element's on-screen rect into that space. */
+  var scalerEl = document.getElementById("scaler");
+  function fitState(){ return window.__fit || { mobile: false, scale: 1 }; }
+  function pageW(){ return fitState().mobile ? window.innerWidth : 1600; }
+  function pageH(){ return fitState().mobile ? window.innerHeight : 900; }
+  function designRect(el){
+    var r = el.getBoundingClientRect();
+    var f = fitState();
+    if (f.mobile || !f.scale || !scalerEl) return r;
+    var sr = scalerEl.getBoundingClientRect();
+    return {
+      left: (r.left - sr.left) / f.scale,
+      top: (r.top - sr.top) / f.scale,
+      width: r.width / f.scale,
+      height: r.height / f.scale
+    };
+  }
+  window.addEventListener("resize", function(){
+    if (window.__fitApply) window.__fitApply();
+  });
 
   var TONES = ["#e9e9e9", "#dedede", "#e4e8ea", "#e8e3dc", "#dcdcdc"];
   var CN_NUM = ["一","二","三","四","五","六","七","八","九","十"];
@@ -2083,11 +2198,12 @@
   }
 
   function runParticles(img){
-    /* the canvas still covers the whole viewport, but particles now
+    /* the canvas covers the whole page space (the viewport on mobile,
+       the 1600x900 design stage on desktop), but particles now
        start in a loose cloud centred on the photo — roughly half the
        previous full-screen spread — with density decaying naturally
        outwards, so the cloud has no visible edge or rectangle */
-    var vw = window.innerWidth, vh = window.innerHeight;
+    var vw = pageW(), vh = pageH();
     if (!vw || !vh || !img.naturalWidth){ introPhotoImg.style.opacity = "1"; return; }
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     var W = Math.round(vw * dpr), H = Math.round(vh * dpr);
@@ -2095,9 +2211,9 @@
     introCanvas.height = H;
     var ctx = introCanvas.getContext("2d");
     if (!ctx){ introPhotoImg.style.opacity = "1"; return; }
-    /* target positions come from the photo's on-screen rect, so the
-       particles converge exactly onto the rendered photo */
-    var rect = introPhotoImg.getBoundingClientRect();
+    /* target positions come from the photo's rect in page space, so
+       the particles converge exactly onto the rendered photo */
+    var rect = designRect(introPhotoImg);
     if (!rect.width || !rect.height){ introPhotoImg.style.opacity = "1"; return; }
     var ox = rect.left * dpr, oy = rect.top * dpr;
     /* sample the photo on a grid (contain-fit, bottom-anchored, same as the <img>) */
@@ -2211,8 +2327,8 @@
   function bgResize(){
     if (!bgCanvas) return;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    bgW = window.innerWidth;
-    bgH = window.innerHeight;
+    bgW = pageW();
+    bgH = pageH();
     bgCanvas.width = Math.round(bgW * dpr);
     bgCanvas.height = Math.round(bgH * dpr);
     if (bgCtx) bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -2422,8 +2538,12 @@
     if (!r.width || !r.height) return;
     var cx = r.left + r.width / 2;
     var cy = r.top + r.height / 2;
-    parTX = (e.clientX - cx) * 0.009;
-    parTY = (e.clientY - cy) * 0.011;
+    /* pointer offsets are screen px; the drift itself is applied in
+       design px inside the scaled stage, so divide by the fit scale */
+    var fs = fitState();
+    var sc = (!fs.mobile && fs.scale) ? fs.scale : 1;
+    parTX = (e.clientX - cx) / sc * 0.009;
+    parTY = (e.clientY - cy) / sc * 0.011;
     parTR = Math.max(-0.5, Math.min(0.5, (e.clientX - cx) / (r.width / 2) * 0.5));
     parKick();
   });
@@ -2973,8 +3093,10 @@
   var lastFrameTs = null;
   var nextFunAt = Date.now() + FUN_MIN_IDLE + Math.random() * 6000;
 
-  function navH(){ return window.innerWidth <= 860 ? 64 : 72; }
-  function petW(){ return wrap.offsetWidth || (window.innerWidth <= 860 ? 56 : 72); }
+  var MOBILE_MQ = "(max-width: 860px), (max-height: 480px) and (max-width: 1024px)";
+  function isMobileLayout(){ return !!(window.matchMedia && window.matchMedia(MOBILE_MQ).matches); }
+  function navH(){ return isMobileLayout() ? 64 : 72; }
+  function petW(){ return wrap.offsetWidth || (isMobileLayout() ? 56 : 72); }
   function petH(){ return wrap.offsetHeight || petW() * 1.79; }
 
   function clampPos(x, y){
@@ -3384,20 +3506,25 @@
   function clamp(v, m){ return Math.max(-m, Math.min(m, v)); }
 
   function stepMagnets(){
+    /* the magnet targets live inside the scaled design stage: their
+       rects are screen px, the drift applied to them is design px, so
+       convert through the current fit scale (1 in mobile mode) */
+    var fs = window.__fit;
+    var fsc = (fs && !fs.mobile && fs.scale) ? fs.scale : 1;
     for (var i = 0; i < mags.length; i++){
       var m = mags[i];
       var r = m.el.getBoundingClientRect();
       if (!r.width || !r.height){ m.tx = 0; m.ty = 0; }
       else {
-        /* rect includes the drift already applied; subtract it so the
-           centre is the element's resting centre */
-        var cx = r.left + r.width / 2 - m.x;
-        var cy = r.top + r.height / 2 - m.y;
-        var dx = mouse.x - cx;
-        var dy = mouse.y - cy;
+        /* rect includes the drift already applied; subtract it (in
+           screen px) so the centre is the element's resting centre */
+        var cx = r.left + r.width / 2 - m.x * fsc;
+        var cy = r.top + r.height / 2 - m.y * fsc;
+        var dx = (mouse.x - cx) / fsc;
+        var dy = (mouse.y - cy) / fsc;
         if (mouse.seen &&
-            Math.abs(dx) < r.width / 2 + MAG_PAD &&
-            Math.abs(dy) < r.height / 2 + MAG_PAD){
+            Math.abs(dx) < r.width / 2 / fsc + MAG_PAD &&
+            Math.abs(dy) < r.height / 2 / fsc + MAG_PAD){
           m.tx = clamp(dx * MAG_PULL, MAG_MAX);
           m.ty = clamp(dy * MAG_PULL, MAG_MAX);
         } else {
